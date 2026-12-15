@@ -12,7 +12,7 @@ conteneurisées avec Docker et Docker Compose (TD1), puis déployées sur Miniku
 | [paiement-service](paiement-service/README.md) | Paiements `/api/v1/paiements` (Feign → commande) | 8083 | paiement-db |
 | [gateway-service](gateway-service/README.md) | Spring Cloud Gateway MVC (point d'entrée unique) | 9000 | — |
 
-Images publiées : `docker.io/VOTRE-COMPTE/<service>:1.0` (Docker Hub).
+Images publiées sur Docker Hub : [medshop](https://hub.docker.com/u/medshop) (`medshop/<service>:1.0`).
 
 ## Structure
 
