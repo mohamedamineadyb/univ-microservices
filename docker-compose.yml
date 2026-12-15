@@ -1,0 +1,226 @@
+services:
+
+  catalogue-db:
+    image: postgres:16
+    container_name: catalogue-db
+    environment:
+      POSTGRES_DB: catalogue_db
+      POSTGRES_USER: catalogue
+      POSTGRES_PASSWORD: ${CATALOGUE_DB_PASSWORD:-catalogue_pwd}
+    volumes:
+      - catalogue_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalogue -d catalogue_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [ecommerce-network]
+
+  commande-db:
+    image: postgres:16
+    container_name: commande-db
+    environment:
+      POSTGRES_DB: commande_db
+      POSTGRES_USER: commande
+      POSTGRES_PASSWORD: ${COMMANDE_DB_PASSWORD:-commande_pwd}
+    volumes:
+      - commande_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commande -d commande_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [ecommerce-network]
+
+  paiement-db:
+    image: postgres:16
+    container_name: paiement-db
+    environment:
+      POSTGRES_DB: paiement_db
+      POSTGRES_USER: paiement
+      POSTGRES_PASSWORD: ${PAIEMENT_DB_PASSWORD:-paiement_pwd}
+    volumes:
+      - paiement_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paiement -d paiement_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [ecommerce-network]
+
+  discovery-service:
+    build: ./discovery-service
+    image: discovery-service:1.0
+    container_name: discovery-service
+    ports:
+      - "8761:8761"
+    environment:
+      SPRING_PROFILES_ACTIVE: eureka
+      EUREKA_SERVER_ENABLESELFPRESERVATION: "false"   # dev : evite la banniere EMERGENCY et purge vite les instances arretees
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8761 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: on-failure
+    networks: [ecommerce-network]
+
+  config-service:
+    build: ./config-service
+    image: config-service:1.0
+    container_name: config-service
+    ports:
+      - "8888:8888"
+    environment:
+      SPRING_PROFILES_ACTIVE: config,native
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCHLOCATIONS: classpath:/configurations/
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8888 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: on-failure
+    networks: [ecommerce-network]
+
+  catalogue-service:
+    build: ./catalogue-service
+    image: catalogue-service:1.0
+    container_name: catalogue-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: catalogue
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      CONFIG_SERVER_URI: http://config-service:8888
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      DB_URL: jdbc:postgresql://catalogue-db:5432/catalogue_db
+      DB_USER: catalogue
+      DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:-catalogue_pwd}
+    depends_on:
+      catalogue-db:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: on-failure
+    networks: [ecommerce-network]
+
+  commande-service:
+    build: ./commande-service
+    image: commande-service:1.0
+    container_name: commande-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: commande
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      CONFIG_SERVER_URI: http://config-service:8888
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      DB_URL: jdbc:postgresql://commande-db:5432/commande_db
+      DB_USER: commande
+      DB_PASSWORD: ${COMMANDE_DB_PASSWORD:-commande_pwd}
+    depends_on:
+      commande-db:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      catalogue-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8082 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: on-failure
+    networks: [ecommerce-network]
+
+  paiement-service:
+    build: ./paiement-service
+    image: paiement-service:1.0
+    container_name: paiement-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_PROFILES_ACTIVE: paiement
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      CONFIG_SERVER_URI: http://config-service:8888
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      DB_URL: jdbc:postgresql://paiement-db:5432/paiement_db
+      DB_USER: paiement
+      DB_PASSWORD: ${PAIEMENT_DB_PASSWORD:-paiement_pwd}
+    depends_on:
+      paiement-db:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+      commande-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8083 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: on-failure
+    networks: [ecommerce-network]
+
+  gateway-service:
+    build: ./gateway-service
+    image: gateway-service:1.0
+    container_name: gateway-service
+    ports:
+      - "9000:9000"
+    environment:
+      SPRING_PROFILES_ACTIVE: gateway
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      CONFIG_SERVER_URI: http://config-service:8888
+      EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+      catalogue-service:
+        condition: service_healthy
+      commande-service:
+        condition: service_healthy
+      paiement-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: on-failure
+    networks: [ecommerce-network]
+
+volumes:
+  catalogue_data:
+  commande_data:
+  paiement_data:
+
+networks:
+  ecommerce-network:
+    driver: bridge

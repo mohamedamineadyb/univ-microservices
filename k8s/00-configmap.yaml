@@ -1,0 +1,12 @@
+# Parametres NON sensibles communs a tous les microservices
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ecommerce-config
+  labels: {app.kubernetes.io/part-of: univ-ecommerce}
+data:
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-service:8761/eureka/"
+  CONFIG_SERVER_URI: "http://config-service:8888"
+  EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"

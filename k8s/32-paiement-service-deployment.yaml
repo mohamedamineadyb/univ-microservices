@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paiement-service
+  labels: {app: paiement-service, app.kubernetes.io/part-of: univ-ecommerce}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: paiement-service}      # doit correspondre aux labels du template
+  template:
+    metadata:
+      labels: {app: paiement-service}
+    spec:
+      initContainers:
+        - name: wait-discovery-service
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z discovery-service 8761; do echo attente discovery-service:8761; sleep 3; done"]
+        - name: wait-paiement-db
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z paiement-db 5432; do echo attente paiement-db:5432; sleep 3; done"]
+      containers:
+        - name: paiement-service
+          image: paiement-service:1.0
+          imagePullPolicy: Never   # image chargee via "minikube image load", jamais tiree d un registre
+          ports:
+            - containerPort: 8083
+          envFrom:
+            - configMapRef: {name: ecommerce-config}
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "paiement"
+            - name: DB_URL
+              valueFrom: {configMapKeyRef: {name: paiement-db-config, key: DB_URL}}
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: paiement-db-secret, key: POSTGRES_USER}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: paiement-db-secret, key: POSTGRES_PASSWORD}}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8083}
+            periodSeconds: 5
+            failureThreshold: 36     # jusqu a 3 min pour demarrer la JVM
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8083}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8083}
+            periodSeconds: 15
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {memory: 768Mi}

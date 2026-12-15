@@ -1,0 +1,16 @@
+# Builds Maven
+target/
+
+# Identifiants locaux (voir .env.example)
+.env
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Rapports : seuls les PDF sont versionnes
+rapport/*
+!rapport/*.pdf

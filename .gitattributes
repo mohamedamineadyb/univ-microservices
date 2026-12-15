@@ -1,0 +1,8 @@
+# Fins de ligne LF (scripts bash, mvnw, YAML, Java) ; CRLF pour les scripts Windows
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# Binaires
+*.pdf binary
+*.png binary
+*.jar binary

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: commande-db
+  labels: {app: commande-db, app.kubernetes.io/part-of: univ-ecommerce}
+spec:
+  type: ClusterIP
+  selector: {app: commande-db}
+  ports:
+    - port: 5432
+      targetPort: 5432

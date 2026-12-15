@@ -1,0 +1,19 @@
+# Seul point d entree HTTP externe : Ingress -> Service gateway-service -> routes /api/v1/*
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ecommerce-ingress
+  labels: {app.kubernetes.io/part-of: univ-ecommerce}
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: univ.local
+      http:
+        paths:
+          - path: /api/v1
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 9000

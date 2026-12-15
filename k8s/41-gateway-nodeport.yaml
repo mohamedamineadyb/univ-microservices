@@ -1,0 +1,13 @@
+# Acces temporaire (Phase 10) : minikube service gateway-nodeport --url
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-nodeport
+  labels: {app: gateway-service, app.kubernetes.io/part-of: univ-ecommerce}
+spec:
+  type: NodePort
+  selector: {app: gateway-service}
+  ports:
+    - port: 9000
+      targetPort: 9000
+      nodePort: 30900
